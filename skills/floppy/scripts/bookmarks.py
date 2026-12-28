@@ -4,6 +4,7 @@
   merge  RAW.json         add collected posts to store.json (dedupes by source and post ID)
                           and write last-top.json, which tells the next collection where to stop.
                           Takes posts from any collector: see "Input format" in the README
+  sample [--size 150]     print posts spread across the whole store, to work out this user's topics
   batch  [--size 90]      write untagged posts to batches/NNN.txt, compact, for tagging
   apply  TAGS.txt         validate tag lines; save only if every line passes
   export [--size 50]      write notion.csv and export/pages-NNN.json for posts not yet in Notion
@@ -141,7 +142,29 @@ def cmd_merge(args, root, store):
     print(f"added {added}, fuller text for {updated}, total {len(store)}")
 
 
+def cmd_sample(args, root, store):
+    posts = [e["post"] for e in store.values() if len(words(e["post"])) >= 3]
+    folders = collections.Counter(c for e in store.values() for c in e["post"].get("collections", []))
+    if folders:
+        print("Folders the user made: " + ", ".join(f"{c} ({n})" for c, n in folders.most_common()) + "\n")
+    step = max(1, len(posts) / args.size)
+    for i in range(min(args.size, len(posts))):
+        p = posts[int(i * step)]
+        print(f"@{p['author']} {squash(p.get('text') or p.get('quoted'), 140)}")
+
+
+def load_topics(root):
+    if not (root / "topics.json").exists():
+        sys.exit("No topics.json yet. Run sample, agree the topics with the user, then save them there as {code: topic}.")
+    topics = load(root / "topics.json")
+    bad = [t for c, t in topics.items() if "," in t or not t.strip() or not re.fullmatch(r"\w+", c)]
+    if bad or len(set(topics.values())) != len(topics):
+        sys.exit(f"Topics must be unique, with simple codes and no commas: {bad}")
+    return topics
+
+
 def cmd_batch(args, root, store):
+    load_topics(root)  # no tagging before the user has topics
     todo = [e for e in store.values() if e["tags"] is None]
     out = root / "batches"
     out.mkdir(exist_ok=True)
@@ -161,7 +184,7 @@ def cmd_batch(args, root, store):
 
 
 def cmd_apply(args, root, store):
-    topics = load(root / "topics.json")
+    topics = load_topics(root)
     by_n = {e["n"]: e for e in store.values()}
     errs, new = [], {}
     for line in pathlib.Path(args.file).read_text(encoding="utf-8").splitlines():
@@ -246,6 +269,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("merge", "apply", "mark"):
         sub.add_parser(name).add_argument("file")
+    sub.add_parser("sample").add_argument("--size", type=int, default=150)
     b = sub.add_parser("batch")
     b.add_argument("--size", type=int, default=90)
     b.add_argument("--chars", type=int, default=260)

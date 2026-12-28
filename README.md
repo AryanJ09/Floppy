@@ -4,7 +4,7 @@ You save hundreds of posts and never find them again. Floppy puts them in one No
 
 Scrapers collect posts. Floppy does what comes after:
 
-1. **Organise:** each post gets up to three topics, a plain name, and the problem it solves.
+1. **Organise:** Claude looks at what you save and suggests topics that fit you. You edit the list. Then each post gets up to three topics, a plain name, and the problem it solves.
 2. **Recall:** when you work on something, Claude searches your saved posts and suggests the few that help.
 
 Works with X (Twitter) today. Instagram and LinkedIn are next. You can already bring posts from any scraper: see [Input format](#input-format).
@@ -24,7 +24,7 @@ Works with X (Twitter) today. Instagram and LinkedIn are next. You can already b
 1. Download this repo. Zip the `skills/floppy` folder and the `skills/floppy-recall` folder separately, and add both to Claude as skills.
 2. Tell Claude: **"Set up Floppy and import my X bookmarks."**
 
-Claude shows you the topic list to approve, creates the Notion database, and imports your posts.
+Claude collects your posts, suggests topics based on them for you to edit, creates the Notion database, and imports everything.
 
 After that:
 
@@ -49,7 +49,7 @@ After that:
 | File | What it does |
 | --- | --- |
 | `skills/floppy/SKILL.md` | How Claude collects, tags and syncs |
-| `skills/floppy/topics.json` | The topic list |
+| `skills/floppy/topics.example.json` | Shows the topic format. Your own topics are saved on your computer |
 | `skills/floppy/scripts/collect_x.js` | Reads the X bookmarks page |
 | `skills/floppy/scripts/bookmarks.py` | Merges, checks and exports posts |
 | `skills/floppy-recall/SKILL.md` | How Claude finds and suggests saved posts |
