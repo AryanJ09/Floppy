@@ -1,53 +1,62 @@
-# Floppy: social media bookmark organiser
+# Floppy
 
-A Claude skill that turns your social media bookmarks, starting with X (Twitter), into a searchable Notion database. Each bookmark is tagged with up to three topics from its full text.
+You save hundreds of posts and never find them again. Floppy puts them in one Notion database, sorted by topic, and lets Claude bring back the right one while you work.
 
-- **No X password, API key or paid API.** It reads the bookmarks page in your own signed-in Chrome. It only scrolls and opens "Show more".
-- **Scripts do the mechanical work, Claude only tags.** Posts are deduplicated by ID, so a repeat run spends tokens on new bookmarks alone.
-- **Bad tags are rejected.** Every line is checked against your topic list before anything is saved.
+Scrapers collect posts. Floppy does what comes after:
 
-First full run: 2,710 X bookmarks, the oldest from December 2017.
+1. **Organise:** each post gets up to three topics, a plain name, and the problem it solves.
+2. **Recall:** when you work on something, Claude searches your saved posts and suggests the few that help.
 
-## Requirements
+Works with X (Twitter) today. Instagram and LinkedIn are next. You can already bring posts from any scraper: see [Input format](#input-format).
 
-1. **Claude** with the **Notion connector** turned on. Claude uses it to add and update rows in your database.
-2. **Claude in Chrome**, the browser extension, installed and connected in the Chrome profile where you are signed in to X.
-3. **Chrome signed in to X** with the account whose bookmarks you want to organise. Claude never asks for your password.
-4. **Python 3** and **Node.js**, to run the scripts. Standard library only, so there is nothing to install with pip or npm.
+## What you need
 
-## Setup (once)
+| | Why |
+| --- | --- |
+| Claude with skills turned on | Runs Floppy |
+| Notion connector in Claude | Stores and searches your posts |
+| Claude in Chrome extension | Reads your bookmarks page |
+| Chrome, signed in to X | Floppy never asks for your password |
+| Python 3.8 or later | Runs the script. Nothing else to install |
 
-1. Install the skill from this repo, or copy the folder into your Claude skills.
-2. In Notion, create a database with these columns:
+## Set up
 
-   | Column | Type | Values |
-   | --- | --- | --- |
-   | Name | Title | |
-   | Topic | Multi-select | the 28 values in `topics.json` |
-   | Type | Select | Roadmap, Repo or tool, Article or thread, Video, Idea, Course, Guide, Other |
-   | Status | Select | To read, To try, Used, Ignore, Check |
-   | Problem it solves | Text | |
-   | Summary | Text | |
-   | Author | Text | |
-   | Link | URL | |
-   | Source | Select | X, Instagram, LinkedIn |
-   | Posted | Date | |
+1. Download this repo. Zip the `skills/floppy` folder and the `skills/floppy-recall` folder separately, and add both to Claude as skills.
+2. Tell Claude: **"Set up Floppy and import my X bookmarks."**
 
-3. Edit `topics.json` to your own topics before the first run. Changing topics later means re-tagging everything.
-4. Ask Claude to run the skill. It asks for the state folder on your computer, where it keeps its files between runs.
+Claude shows you the topic list to approve, creates the Notion database, and imports your posts.
+
+After that:
+
+- **"Sync my bookmarks"** adds only the new ones.
+- Ask for help on any topic, and Claude suggests saved posts that fit.
+
+## Input format
+
+`merge` takes a JSON array of posts from any collector:
+
+```json
+[{"source": "Instagram", "id": "ABC123", "author": "some.studio", "link": "https://www.instagram.com/p/ABC123/",
+  "text": "The caption", "date": "2026-01-31", "collections": ["Interiors"], "video": true}]
+```
+
+- `source` is X, Instagram or LinkedIn.
+- `id`, `author`, `text` and `link` are needed. `link` is optional for X.
+- `collections` holds your own folders. They are kept as they are in a Collection column.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `SKILL.md` | The steps and tagging rules Claude follows |
-| `scripts/collect.js` | Collects bookmarks from the open page |
-| `scripts/bookmarks.py` | Merges, batches, validates and exports. Python standard library only |
-| `topics.json` | Topic list. Edit it before your first run |
+| `skills/floppy/SKILL.md` | How Claude collects, tags and syncs |
+| `skills/floppy/topics.json` | The topic list |
+| `skills/floppy/scripts/collect_x.js` | Reads the X bookmarks page |
+| `skills/floppy/scripts/bookmarks.py` | Merges, checks and exports posts |
+| `skills/floppy-recall/SKILL.md` | How Claude finds and suggests saved posts |
 
 ## Limits
 
-- X can change its page at any time, which would break the collector until its selectors are updated.
-- Automated reading of X pages may be against X's terms. Use it on your own account and at your own risk.
-- Posts with only an image or video are marked "Check", because there is no text to tag.
-- Your posts are read by Claude for tagging and stored in your own folder and Notion.
+- X can change its page at any time, which breaks the collector until it is updated.
+- Automated reading may be against a site's terms. Use it on your own account, at your own risk.
+- Posts with only an image or video are marked Check, because there is no text to sort by.
+- Claude reads your posts to tag them. They are stored in your own folder and your Notion.

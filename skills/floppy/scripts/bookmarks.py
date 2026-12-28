@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Bookmark organiser: the deterministic half. The AI only tags.
 
-  merge  RAW.json         add collected posts to store.json (dedupes by post ID)
-                          and write last-top.json, which tells the next collection where to stop
+  merge  RAW.json         add collected posts to store.json (dedupes by source and post ID)
+                          and write last-top.json, which tells the next collection where to stop.
+                          Takes posts from any collector: see "Input format" in the README
   batch  [--size 90]      write untagged posts to batches/NNN.txt, compact, for tagging
   apply  TAGS.txt         validate tag lines; save only if every line passes
   export [--size 50]      write notion.csv and export/pages-NNN.json for posts not yet in Notion
@@ -28,6 +29,7 @@ MAX_TOPICS = 3
 TYPES = {"r": "Roadmap", "t": "Repo or tool", "a": "Article or thread", "v": "Video",
          "i": "Idea", "c": "Course", "g": "Guide", "o": "Other"}
 STATUSES = {"R": "To read", "T": "To try", "I": "Ignore", "C": "Check"}
+SOURCES = {"X": "x.com", "Instagram": "instagram.com", "LinkedIn": "linkedin.com"}
 COLUMNS = ["Name", "Topic", "Type", "Status", "Problem it solves", "Summary",
            "Author", "Link", "Source", "Posted"]
 
@@ -60,8 +62,42 @@ def words(post):
     return re.sub(r"[\W\d_]+", "", post.get("text", "") + post.get("quoted", ""))
 
 
+def source(post):
+    return post.get("source") or "X"
+
+
+def key(post):
+    """X posts keep their bare ID, so stores made before other sources existed still work."""
+    return str(post["id"]) if source(post) == "X" else f"{source(post)}:{post['id']}"
+
+
+def link(post):
+    return post.get("link") or f"https://x.com/{post['author']}/status/{post['id']}"
+
+
+def problem_with(post):
+    if source(post) not in SOURCES:
+        return f"source must be one of {list(SOURCES)}"
+    if not re.fullmatch(r"\d+" if source(post) == "X" else r"[\w-]+", str(post.get("id", ""))):
+        return "bad id"
+    if not re.fullmatch(r"[\w.-]+", str(post.get("author", ""))):
+        return "bad author"
+    if source(post) != "X" and not post.get("link"):
+        return "needs a link"
+    host = re.escape(SOURCES[source(post)])
+    if post.get("link") and not re.match(rf"https://([\w-]+\.)*{host}/", post["link"]):
+        return "link does not match its source"
+    if post.get("date") and not re.fullmatch(r"\d{4}-\d\d-\d\d", post["date"]):
+        return "date must be YYYY-MM-DD"
+    if "chars" in post and post["chars"] != len(post.get("text", "")):
+        return "text was not copied exactly"
+    return ""
+
+
 def posted(post):
-    """Real post date. X shows "17h" or "Jul 3", but every post ID contains its own timestamp."""
+    """Real post date. X shows "17h" or "Jul 3", but every X post ID contains its own timestamp."""
+    if source(post) != "X":
+        return post.get("date", "")
     ms = (int(post["id"]) >> 22) + 1288834974657
     return datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).date().isoformat()
 
@@ -73,29 +109,35 @@ def media(post):
 def cmd_merge(args, root, store):
     added = updated = 0
     raw = load(pathlib.Path(args.file))
+    if raw and all(isinstance(x, str) for x in raw):  # pieces read from the page with __bmPage
+        try:
+            raw = json.loads("".join(raw))
+        except json.JSONDecodeError as e:
+            sys.exit(f"Pieces do not join into valid JSON, nothing saved: {e}")
+    bad = [f"{r.get('id')}: {why}" for r in raw if (why := problem_with(r))]
+    if bad:
+        sys.exit("Nothing saved.\n" + "\n".join(bad[:20]))
     for r in raw:
-        if not re.fullmatch(r"\d+", str(r.get("id", ""))) or not re.fullmatch(r"\w+", str(r.get("author", ""))):
-            sys.exit(f"Bad post, nothing saved: {str(r)[:200]}")
-        if r.get("article") and "ARTICLE: " not in r.get("text", ""):  # title the collector read from the page
-            r["text"] = (r.get("text", "") + "\nARTICLE: " + r["article"]).strip()
-        if r.get("quoted_article") and "QUOTED ARTICLE: " not in r.get("text", ""):
-            r["text"] = (r.get("text", "") + "\nQUOTED ARTICLE: " + r["quoted_article"]).strip()
         own = r.get("raw", "").replace(r["quoted"], "") if r.get("quoted") else r.get("raw", "")
-        if "\nArticle\n" in own and "ARTICLE: " not in r.get("text", ""):  # older raw files: article text outside the post text
-            r["text"] = (r.get("text", "") + "\nARTICLE: " + own.split("\nArticle\n", 1)[1]).strip()
-        old = store.get(r["id"])
+        article = r.get("article") or (own.split("\nArticle\n", 1)[1] if "\nArticle\n" in own else "")
+        if article and "ARTICLE: " not in r.get("text", ""):  # X keeps article text outside the post text
+            r["text"] = (r.get("text", "") + "\nARTICLE: " + article).strip()
+        r.pop("chars", None)
+        old = store.get(key(r))
         if old is None:
-            store[r["id"]] = e = {"n": len(store) + 1, "post": r, "tags": None, "in_notion": False}
+            store[key(r)] = e = {"n": len(store) + 1, "post": r, "tags": None, "in_notion": False}
             added += 1
-            if len(words(r)) < 3:  # nothing to read, so do not spend AI on it
+            if len(words(r)) < 3 and not r.get("collections"):  # nothing to read, so do not spend AI on it
                 e["tags"] = {"topics": [], "type": "Video" if r.get("video") else "Other", "status": "Check",
                              "name": f"{(media(r) or 'untitled').capitalize()} post by @{r['author']}", "problem": ""}
         elif len(r.get("raw", "")) > len(old["post"].get("raw", "")):
             old["post"] = r
             updated += 1
     save(root / "store.json", store)
-    top = [r["id"] for r in sorted(raw, key=lambda r: r.get("order", 0))] + load(root / "last-top.json", [])
-    save(root / "last-top.json", list(dict.fromkeys(top))[:30])
+    for src in {source(r) for r in raw}:  # each source has its own place to stop
+        f = root / ("last-top.json" if src == "X" else f"last-top-{src.lower()}.json")
+        top = [str(r["id"]) for r in sorted(raw, key=lambda r: r.get("order", 0)) if source(r) == src] + load(f, [])
+        save(f, list(dict.fromkeys(top))[:30])
     print(f"added {added}, fuller text for {updated}, total {len(store)}")
 
 
@@ -110,9 +152,10 @@ def cmd_batch(args, root, store):
         lines = []
         for e in todo[i:i + args.size]:
             p = e["post"]
-            q = squash(p.get("quoted"), args.chars // 2)
+            q = squash(p.get("quoted"), 200)
             mark = {"video": " [V]", "image": " [I]", "": ""}[media(p)]
-            lines.append(f"{e['n']} @{p['author']}{mark} {squash(p.get('text'), args.chars)}" + (f" >> {q}" if q else ""))
+            inside = f" [saved in: {', '.join(p['collections'])}]" if p.get("collections") else ""
+            lines.append(f"{e['n']} @{p['author']}{mark}{inside} {squash(p.get('text'), args.chars)}" + (f" >> {q}" if q else ""))
         write(out / f"{n:03d}.txt", "\n".join(lines) + "\n")
     print(f"{len(todo)} posts to tag, in {n} batches")
 
@@ -158,18 +201,20 @@ def cmd_export(args, root, store):
         text = p.get("text", "") + (f" >> Quoted: {p['quoted']}" if p.get("quoted") else "")
         rows.append({"Name": t["name"], "Topic": t["topics"], "Type": t["type"], "Status": t["status"],
                      "Problem it solves": t["problem"], "Summary": squash(text, args.chars),
-                     "Author": "@" + p["author"], "Link": f"https://x.com/{p['author']}/status/{p['id']}",
-                     "Source": "X", "Posted": posted(p)})
+                     "Author": "@" + p["author"], "Link": link(p),
+                     "Source": source(p), "Posted": posted(p)})
+        if p.get("collections"):
+            rows[-1]["Collection"] = p["collections"]
     with open(root / "notion.csv", "w", newline="", encoding="utf-8-sig") as fh:
-        w = csv.DictWriter(fh, COLUMNS)
+        w = csv.DictWriter(fh, COLUMNS + (["Collection"] if any("Collection" in r for r in rows) else []))
         w.writeheader()
-        w.writerows({**r, "Topic": ", ".join(r["Topic"])} for r in rows)
+        w.writerows({k: ", ".join(v) if isinstance(v, list) else v for k, v in r.items()} for r in rows)
     out = root / "export"
     out.mkdir(exist_ok=True)
     for f in out.glob("pages-*.json"):
         write(f, "[]")
     for n, i in enumerate(range(0, len(rows), args.size), 1):
-        save(out / f"pages-{n:03d}.json", [{"properties": {("date:Posted:start" if k == "Posted" else k): v for k, v in r.items()}} for r in rows[i:i + args.size]])
+        save(out / f"pages-{n:03d}.json", [{"properties": {("date:Posted:start" if k == "Posted" else k): v for k, v in r.items() if v != ""}} for r in rows[i:i + args.size]])
     print(f"{len(rows)} rows exported")
 
 
@@ -177,7 +222,8 @@ def cmd_mark(args, root, store):
     if args.file == "all":
         ids = [i for i, e in store.items() if e["tags"]]
     else:
-        ids = [re.search(r"(\d+)/?$", str(x)).group(1) for x in load(pathlib.Path(args.file))]
+        links = {link(e["post"]): i for i, e in store.items()}
+        ids = [links.get(str(x), str(x)) for x in load(pathlib.Path(args.file))]
     unknown = [i for i in ids if i not in store]
     if unknown:
         sys.exit(f"Unknown ids, nothing marked: {unknown[:10]}")

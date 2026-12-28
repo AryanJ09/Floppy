@@ -1,9 +1,9 @@
 ---
-name: x-bookmark-organiser
-description: Collect the user's X (Twitter) bookmarks from their own signed-in Chrome, tag each with up to three topics from its full text, and add them to a Notion database. Use for a first import, a weekly sync, or re-tagging bookmarks.
+name: floppy
+description: Collect the user's saved social media posts (X bookmarks today), tag each with up to three topics, and add them to one Notion database. Use for a first import, a weekly sync, or re-tagging. To find or suggest saved posts, use floppy-recall.
 ---
 
-# X bookmark organiser
+# Floppy: collect and organise
 
 Scripts do everything mechanical. You only tag. Only untagged posts are ever sent to you, so a repeat run costs tokens for new bookmarks alone.
 
@@ -23,11 +23,13 @@ Create a Notion database with: Name (title), Topic (multi-select, the values in 
 
 1. Open `https://x.com/i/bookmarks` in the user's Chrome. X may redirect to `/i/history` with a Bookmarks tab. **Its dropdown contains "Clear all Bookmarks". Never open that menu.**
 2. For a sync, set `window.__bmStop = [...]` to the contents of `last-top.json`. For a full import, leave it unset.
-3. Run `scripts/collect.js` in the page, then poll `window.__bmReport()` until `done` is true. The tab must stay visible, or Chrome slows its timers. A full run covers a few hundred posts a minute.
+3. Run `scripts/collect_x.js` in the page, then poll `window.__bmReport()` until `done` is true. The tab must stay visible, or Chrome slows its timers. A full run covers a few hundred posts a minute.
 4. Trust `why`, not the post count. `end of list` or `reached bookmarks from last time` means finished. Investigate if `gaps`, `errors` or `truncated` is above 0.
 5. Get the posts out:
    - **Full import:** `window.__bmSave()` downloads `x-bookmarks-raw.json`. The user must confirm if Chrome asks where to save it.
-   - **Sync:** Chrome often blocks repeat downloads, so read the page instead. `window.__bmNew()` gives the count, and `window.__bmNew(0)`, `(1)`, ... return one post each as JSON. Save them as a JSON array. `merge` ignores any you already have. Each record is trimmed to about 900 characters of text, because tool output is capped near 1,000 characters. That is enough to tag a post, so do not read posts in full or fetch the rest. Article titles come through as `article` and `quoted_article`.
+   - **Sync:** Chrome often blocks repeat downloads, so read the page instead. `window.__bmNew()` gives the number of posts and pages. Read `window.__bmPage(0)`, `(1)`, ... and save every piece, unchanged and in order, as one JSON array of strings. `merge` joins them and rejects any post that was not copied exactly.
+
+Posts from any other scraper work too. Write a JSON array and start at `merge`: `source` (X, Instagram or LinkedIn), `id`, `author`, `link`, `text`, and optionally `date` (YYYY-MM-DD), `collections` (a list of the user's own folders), `video` (true or false) and `images` (a count).
 
 If it collects 0 posts, X has changed its page. Inspect one `article` element and update the selectors.
 
@@ -38,7 +40,7 @@ python3 scripts/bookmarks.py --dir FOLDER merge x-bookmarks-raw.json
 python3 scripts/bookmarks.py --dir FOLDER batch
 ```
 
-Posts with no words are marked Check automatically. Each batch line is `number @author [V or I] text >> quoted post`, where V is video and I is image. Read a batch, write one line per post to a tags file, and apply it before reading the next:
+Posts with no words are marked Check automatically. Each batch line is `number @author [V or I] [saved in: collection] text >> quoted post`, where V is video and I is image. A collection is the user's own category: let it decide the main topic. Read a batch, write one line per post to a tags file, and apply it before reading the next:
 
 ```
 number|topic codes|type code|status code|name|problem it solves

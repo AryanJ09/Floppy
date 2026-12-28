@@ -1,6 +1,6 @@
 // Paste into the page at https://x.com/i/bookmarks (Bookmarks tab open). Read-only: it scrolls and opens "Show more".
 // Set window.__bmStop first to the IDs in last-top.json for an incremental run, or leave it unset for a full run.
-// Poll window.__bmReport() until done is true, then run window.__bmSave() (or __bmNew for small syncs).
+// Poll window.__bmReport() until done is true, then run window.__bmSave() (or __bmNew and __bmPage for small syncs).
 window.__bm = new Map();
 window.__bmState = { running: true, done: false, steps: 0, idle: 0, errors: 0, noId: 0, gaps: 0, why: '' };
 window.__bmTop = () => [...document.querySelectorAll('article')].filter(a => !a.parentElement.closest('article'));
@@ -25,12 +25,9 @@ window.__bmGrab = () => {
         images: [...a.querySelectorAll('img')].filter(i => own(i) && /\/media\//.test(i.src)).length,
         truncated: window.__bmMore(a).length > 0
       };
-      // X keeps an article's title outside the post text, so take it from the page where it shows.
-      let ownRaw = a.innerText;
-      for (const q of inner) ownRaw = ownRaw.replace(q.innerText, '');
-      const art = s => { const m = s.match(/\nArticle\n([^\n]+)/); return m ? m[1] : ''; };
-      rec.article = art(ownRaw);
-      rec.quoted_article = inner.map(q => art(q.innerText)).find(Boolean) || '';
+      // X keeps article text outside the post text, so take it from the whole post, minus any quoted post.
+      const mine = inner.reduce((t, q) => t.replace(q.innerText, ''), a.innerText);
+      rec.article = (mine.split('\nArticle\n')[1] || '').slice(0, 600);
       const old = window.__bm.get(id);
       if (!old) { rec.order = window.__bm.size + 1; window.__bm.set(id, rec); added++; }
       else if (rec.raw.length > old.raw.length + 5) { rec.order = old.order; window.__bm.set(id, rec); }
@@ -43,16 +40,21 @@ window.__bmReport = () => {
   return JSON.stringify({ ...window.__bmState, posts: v.length, truncated: v.filter(x => x.truncated).length,
     oldest: v.length ? v[v.length - 1].posted : '' });
 };
-// For small syncs, read new posts here instead of downloading: __bmNew() gives the count, __bmNew(0) the first, and so on.
-// The tool output is capped near 1,000 characters, so each record is trimmed to fit. That is enough to tag a post.
-window.__bmNew = n => {
-  const seen = new Set(window.__bmStop || []), v = [...window.__bm.values()].filter(x => !seen.has(x.id));
-  if (n === undefined) return v.length + ' new';
-  const r = v[n];
-  return JSON.stringify({ id: r.id, author: r.author, posted: r.posted, video: r.video, images: r.images,
-    truncated: r.truncated, order: r.order, article: r.article, quoted_article: r.quoted_article,
-    text: r.text.slice(0, 900), quoted: r.quoted.slice(0, 300) });
+// For small syncs, read new posts from the page instead of downloading. A tool result cuts any string at 1,000 characters,
+// so the posts come out as short pieces of one JSON text. Save the pieces unchanged as a JSON array: merge joins and checks them.
+window.__bmPieces = () => {
+  const seen = new Set(window.__bmStop || []), cut = (t, n) => [...t].slice(0, n).join('');
+  const posts = [...window.__bm.values()].filter(x => !seen.has(x.id)).map(r => {
+    const text = cut(r.text, 1500);
+    return { id: r.id, author: r.author, text, chars: [...text].length, quoted: cut(r.quoted, 500), article: r.article,
+      video: r.video, images: r.images, order: r.order };
+  });
+  const all = [...JSON.stringify(posts)], out = [];
+  for (let i = 0; i < all.length; i += 800) out.push(all.slice(i, i + 800).join(''));
+  return { posts: posts.length, out };
 };
+window.__bmNew = () => { const p = window.__bmPieces(); return `${p.posts} new, ${Math.ceil(p.out.length / 10)} pages`; };
+window.__bmPage = (k = 0) => window.__bmPieces().out.slice(k * 10, k * 10 + 10);
 window.__bmSave = () => {
   const u = URL.createObjectURL(new Blob([JSON.stringify([...window.__bm.values()])], { type: 'application/json' }));
   const d = document.createElement('a');
