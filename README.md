@@ -1,57 +1,47 @@
 # Floppy
 
-You save hundreds of posts and never find them again. Floppy puts them in one Notion database, sorted by topic, and lets Claude bring back the right one while you work.
+You save hundreds of posts and never find them again. Floppy puts them in one Notion database, sorted by your own topics, and Claude brings back the right one while you work.
 
-## How it works
+Works with X (Twitter) today. Instagram is next, then LinkedIn.
+
+## 1. What you do
+
+**Before you start,** you need Claude with skills turned on, the Notion connector, the Claude in Chrome extension, and Chrome signed in to X.
+
+1. **Download two files:** [floppy.skill](https://github.com/AryanJ09/Floppy/raw/main/floppy.skill) and [floppy-recall.skill](https://github.com/AryanJ09/Floppy/raw/main/floppy-recall.skill).
+2. **Upload both to Claude** as skills.
+3. **Tell Claude:** "Set up Floppy and import my X bookmarks."
+4. **Click Save** if Chrome asks where to save a file. Keep the X tab open until Claude says it has finished collecting.
+5. **Approve your topics.** Claude suggests a list based on what you save. Add, remove or rename anything.
+
+That's it. Later, say "Sync my bookmarks" to add new ones.
+
+## 2. What happens behind the scenes
 
 ```mermaid
 flowchart LR
-  A[Collect] --> B[Choose topics] --> C[Sort] --> D[Save to Notion] --> E[Recall]
+  A[Collect] --> B[Suggest topics] --> C[Sort] --> D[Check] --> E[Save to Notion]
 ```
 
-| Step | What happens | What you do |
-| --- | --- | --- |
-| 1. Collect | Claude opens your bookmarks page in your own Chrome and scrolls through it. The first time, the posts are saved as one file in your Downloads. | Click **Save** if Chrome asks |
-| 2. Choose topics | Claude looks at what you save and suggests topics that fit you. | Edit the list and approve it |
-| 3. Sort | Each post gets up to three topics, a plain name and the problem it solves. | Nothing |
-| 4. Save to Notion | The sorted posts are added to one new database called Bookmarks. | Nothing |
-| 5. Recall | When you work on something, Claude suggests the few saved posts that help. | Use them |
+1. **Collect:** Claude scrolls through your bookmarks page in your own Chrome and reads each post. Floppy never asks for your X password.
+2. **Suggest topics:** it looks across everything you saved and finds the subjects that keep coming up.
+3. **Sort:** each post gets up to three topics, a plain name and the problem it solves.
+4. **Check:** a script removes duplicates and rejects any topic that is not on your list.
+5. **Save to Notion:** the posts go into one new database called Bookmarks.
 
-Later syncs repeat steps 1, 3 and 4 for new posts only.
+**Floppy only adds.** It is built never to delete anything from your Notion, remove a bookmark or change your other pages.
 
-**Floppy only adds.** It never deletes anything from your Notion, never removes a bookmark, and never touches your other pages.
+## 3. What you get
 
-## Roadmap
+- **One place for everything you saved.** Search or filter it by topic, type or status in Notion.
+- **The right post at the right time.** Ask Claude for help with something, such as editing a video, and it suggests up to three posts you already saved, with links.
+- **Quick updates.** A sync only looks at new bookmarks.
 
-| Source | Status |
-| --- | --- |
-| X (Twitter) | Works today |
-| Instagram | Next |
-| LinkedIn | After Instagram |
+---
 
-Already have posts from another scraper? You can bring them now: see [Input format](#input-format).
+# For developers
 
-## What you need
-
-| | Why |
-| --- | --- |
-| Claude with skills turned on | Runs Floppy |
-| Notion connector in Claude | Stores and searches your posts |
-| Claude in Chrome extension | Reads your bookmarks page |
-| Chrome, signed in to X | Floppy never asks for your password |
-| Python 3.8 or later | Runs the script. Nothing else to install |
-
-## Set up
-
-1. Download this repo. Zip the `skills/floppy` folder and the `skills/floppy-recall` folder separately, and add both to Claude as skills.
-2. Tell Claude: **"Set up Floppy and import my X bookmarks."**
-
-Claude explains the steps above, then starts with step 1.
-
-After that:
-
-- **"Sync my bookmarks"** adds only the new ones.
-- Ask for help on any topic, and Claude suggests saved posts that fit.
+Floppy is not a scraper. The collector is a replaceable part, so you can bring posts from any tool. The script needs Python 3.8 or later and nothing else.
 
 ## Input format
 
@@ -70,6 +60,8 @@ After that:
 
 | File | What it does |
 | --- | --- |
+| `floppy.skill`, `floppy-recall.skill` | The two files you upload to Claude |
+| `build.py` | Rebuilds those two files after a change in `skills/` |
 | `skills/floppy/SKILL.md` | How Claude collects, tags and syncs |
 | `skills/floppy/topics.example.json` | Shows the topic format. Your own topics are saved on your computer |
 | `skills/floppy/scripts/collect_x.js` | Reads the X bookmarks page |

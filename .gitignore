@@ -1,0 +1,11 @@
+# Your own bookmarks and progress. Never publish these.
+store.json
+last-top*.json
+topics.json
+ignore.txt
+notion.csv
+*-raw.json
+batches/
+export/
+__pycache__/
+.DS_Store
