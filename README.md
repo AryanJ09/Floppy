@@ -2,12 +2,34 @@
 
 You save hundreds of posts and never find them again. Floppy puts them in one Notion database, sorted by topic, and lets Claude bring back the right one while you work.
 
-Scrapers collect posts. Floppy does what comes after:
+## How it works
 
-1. **Organise:** Claude looks at what you save and suggests topics that fit you. You edit the list. Then each post gets up to three topics, a plain name, and the problem it solves.
-2. **Recall:** when you work on something, Claude searches your saved posts and suggests the few that help.
+```mermaid
+flowchart LR
+  A[Collect] --> B[Choose topics] --> C[Sort] --> D[Save to Notion] --> E[Recall]
+```
 
-Works with X (Twitter) today. Instagram and LinkedIn are next. You can already bring posts from any scraper: see [Input format](#input-format).
+| Step | What happens | What you do |
+| --- | --- | --- |
+| 1. Collect | Claude opens your bookmarks page in your own Chrome and scrolls through it. The first time, the posts are saved as one file in your Downloads. | Click **Save** if Chrome asks |
+| 2. Choose topics | Claude looks at what you save and suggests topics that fit you. | Edit the list and approve it |
+| 3. Sort | Each post gets up to three topics, a plain name and the problem it solves. | Nothing |
+| 4. Save to Notion | The sorted posts are added to one new database called Bookmarks. | Nothing |
+| 5. Recall | When you work on something, Claude suggests the few saved posts that help. | Use them |
+
+Later syncs repeat steps 1, 3 and 4 for new posts only.
+
+**Floppy only adds.** It never deletes anything from your Notion, never removes a bookmark, and never touches your other pages.
+
+## Roadmap
+
+| Source | Status |
+| --- | --- |
+| X (Twitter) | Works today |
+| Instagram | Next |
+| LinkedIn | After Instagram |
+
+Already have posts from another scraper? You can bring them now: see [Input format](#input-format).
 
 ## What you need
 
@@ -24,7 +46,7 @@ Works with X (Twitter) today. Instagram and LinkedIn are next. You can already b
 1. Download this repo. Zip the `skills/floppy` folder and the `skills/floppy-recall` folder separately, and add both to Claude as skills.
 2. Tell Claude: **"Set up Floppy and import my X bookmarks."**
 
-Claude collects your posts, suggests topics based on them for you to edit, creates the Notion database, and imports everything.
+Claude explains the steps above, then starts with step 1.
 
 After that:
 
