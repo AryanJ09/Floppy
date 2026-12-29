@@ -1,10 +1,12 @@
+![Floppy: you already saved the answer. A floppy disk labelled "How to edit a video without cutting it all by hand, saved 7 months ago"](assets/cover.png)
+
 # Floppy
 
 **You already saved the answer. Floppy brings it back when you need it.**
 
 Months ago, you saved a post that solves the exact problem you have today. You forgot about it, so now you are searching for the same solution all over again.
 
-Floppy puts everything you saved into one Notion database, sorted by the problem each post solves. When you work on something with Claude, it looks through your own saved posts and brings back the ones that help.
+Floppy puts everything you saved into one Notion database, sorted by topic and labelled with the problem each post solves. When you work on something with Claude, it looks through your own saved posts and brings back the ones that help.
 
 > **You:** I need to edit a talking-head video without doing every cut by hand.
 >
