@@ -1,6 +1,15 @@
 # Floppy
 
-You save hundreds of posts and never find them again. Floppy puts them in one Notion database, sorted by your own topics, and Claude brings back the right one while you work.
+**You already saved the answer. Floppy brings it back when you need it.**
+
+Months ago, you saved a post that solves the exact problem you have today. You forgot about it, so now you are searching for the same solution all over again.
+
+Floppy puts everything you saved into one Notion database, sorted by the problem each post solves. When you work on something with Claude, it looks through your own saved posts and brings back the ones that help.
+
+> **You:** I need to edit a talking-head video without doing every cut by hand.
+>
+> **Claude:** *helps with the edit, then adds:*
+> **From your bookmarks:** Three free video editors to use with Claude. You saved this one, and it cuts pauses and adds captions.
 
 Works with X (Twitter) and Instagram today. LinkedIn is next.
 
@@ -33,8 +42,8 @@ flowchart LR
 
 ## 3. What you get
 
-- **One place for everything you saved.** Search or filter it by topic, type or status in Notion.
-- **The right post at the right time.** Ask Claude for help with something, such as editing a video, and it suggests up to three posts you already saved, with links.
+- **Answers you already found.** Describe a problem to Claude, and it suggests up to three posts you saved that help solve it, with links. You don't have to remember that you saved them.
+- **One place for everything you saved.** Each post shows the problem it solves. Search or filter by topic, type or status in Notion.
 - **Quick updates.** A sync only looks at new bookmarks.
 
 ---
