@@ -3,7 +3,7 @@ store.json
 last-top*.json
 topics.json
 ignore.txt
-notion.csv
+notion*.csv
 *-raw.json
 batches/
 export/

@@ -7,7 +7,8 @@
   sample [--size 150]     print posts spread across the whole store, to work out this user's topics
   batch  [--size 90]      write untagged posts to batches/NNN.txt, compact, for tagging
   apply  TAGS.txt         validate tag lines; save only if every line passes
-  export [--size 50]      write notion.csv and export/pages-NNN.json for posts not yet in Notion
+  export [--size 50]      write notion-NNN.csv (in parts small enough to upload) and
+                          export/pages-NNN.json for posts not yet in Notion
   mark   all | IDS.json   record exported posts as written to Notion
   status                  counts by stage and by topic
 
@@ -20,6 +21,7 @@ import argparse
 import collections
 import csv
 import datetime
+import io
 import json
 import os
 import pathlib
@@ -33,6 +35,7 @@ STATUSES = {"R": "To read", "T": "To try", "I": "Ignore", "C": "Check"}
 SOURCES = {"X": "x.com", "Instagram": "instagram.com", "LinkedIn": "linkedin.com"}
 COLUMNS = ["Name", "Topic", "Type", "Status", "Problem it solves", "Summary",
            "Author", "Link", "Source", "Posted"]
+CSV_BYTES = 3_000_000  # Claude's browser upload takes 3.8 MB at a time
 
 
 def load(path, default=None):
@@ -215,6 +218,12 @@ def cmd_apply(args, root, store):
     print(f"saved {len(new)}, still untagged {sum(e['tags'] is None for e in store.values())}")
 
 
+def csv_text(columns, row):
+    out = io.StringIO()
+    csv.DictWriter(out, columns).writerow(row)
+    return out.getvalue()
+
+
 def cmd_export(args, root, store):
     rows = []
     for e in store.values():
@@ -228,10 +237,20 @@ def cmd_export(args, root, store):
                      "Source": source(p), "Posted": posted(p)})
         if p.get("collections"):
             rows[-1]["Collection"] = p["collections"]
-    with open(root / "notion.csv", "w", newline="", encoding="utf-8-sig") as fh:
-        w = csv.DictWriter(fh, COLUMNS + (["Collection"] if any("Collection" in r for r in rows) else []))
-        w.writeheader()
-        w.writerows({k: ", ".join(v) if isinstance(v, list) else v for k, v in r.items()} for r in rows)
+    for f in [*root.glob("notion-*.csv"), root / "notion.csv"]:  # never leave an old export that could be imported twice
+        f.unlink(missing_ok=True)
+    columns = COLUMNS + (["Collection"] if any("Collection" in r for r in rows) else [])
+    parts, size = [], CSV_BYTES + 1
+    for r in rows:
+        line = csv_text(columns, {k: ", ".join(v) if isinstance(v, list) else v for k, v in r.items()})
+        size += len(line.encode("utf-8"))
+        if size > CSV_BYTES:
+            parts.append([csv_text(columns, dict(zip(columns, columns)))])
+            size = len(line.encode("utf-8"))
+        parts[-1].append(line)
+    for n, part in enumerate(parts, 1):
+        (root / f"notion-{n:03d}.csv").write_bytes(("\ufeff" + "".join(part)).encode("utf-8"))
+        print(f"notion-{n:03d}.csv: {len(part) - 1} rows")
     out = root / "export"
     out.mkdir(exist_ok=True)
     for f in out.glob("pages-*.json"):
